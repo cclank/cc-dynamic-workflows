@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claude Code Dynamic Workflows — 使用调研报告</title>
+<meta name="description" content="Claude Code 动态工作流(Dynamic Workflows)使用全景:定义、触发、脚本 API、编排模式、限制与真实案例。">
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<style>
+  :root{
+    --bg:#f7f7f9; --surface:#ffffff; --surface-2:#f2f2f5; --ink:#1a1a22; --ink-2:#55555f;
+    --ink-3:#8a8a96; --line:#e4e4ea; --accent:#6d4aff; --accent-2:#9b7bff; --accent-soft:#efeaff;
+    --green:#1f9d63; --amber:#c8841a; --red:#d6453f; --blue:#2f6fd0;
+    --code-bg:#f4f3f8; --shadow:0 1px 2px rgba(20,20,40,.06),0 8px 24px rgba(20,20,40,.06);
+    --mono:'SF Mono',ui-monospace,'JetBrains Mono','Menlo',monospace;
+    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;
+  }
+  html[data-theme="dark"]{
+    --bg:#0e0e13; --surface:#17171f; --surface-2:#1e1e29; --ink:#e9e9ef; --ink-2:#a6a6b4;
+    --ink-3:#6f6f7e; --line:#2a2a37; --accent:#9b7bff; --accent-2:#6d4aff; --accent-soft:#221c3a;
+    --green:#3ec07d; --amber:#e0a13f; --red:#f0635d; --blue:#5b9bef;
+    --code-bg:#1c1c27; --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 28px rgba(0,0,0,.35);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.72;
+    font-size:15.5px;-webkit-font-smoothing:antialiased}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  code{font-family:var(--mono);font-size:.86em;background:var(--code-bg);
+    padding:.12em .42em;border-radius:5px;border:1px solid var(--line);color:var(--ink)}
+  pre code{border:none;padding:0;background:none}
+
+  /* layout */
+  .layout{display:flex;max-width:1500px;margin:0 auto}
+  .toc{width:286px;flex-shrink:0;position:sticky;top:0;height:100vh;overflow-y:auto;
+    padding:30px 18px 60px 26px;border-right:1px solid var(--line);background:var(--bg)}
+  .toc-brand{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+  .toc-logo{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:15px;flex-shrink:0}
+  .toc-brand b{font-size:15.5px;letter-spacing:.2px}
+  .toc-sub{font-size:11.5px;color:var(--ink-3);margin-bottom:20px;padding-left:1px}
+  .toc nav a{display:block;color:var(--ink-2);font-size:13px;padding:5px 10px;border-radius:7px;
+    line-height:1.45;border-left:2px solid transparent}
+  .toc nav a:hover{background:var(--surface-2);text-decoration:none;color:var(--ink)}
+  .toc nav a.active{color:var(--accent);background:var(--accent-soft);
+    border-left-color:var(--accent);font-weight:600}
+  .toc nav a .n{color:var(--ink-3);font-variant-numeric:tabular-nums;margin-right:7px;font-size:11.5px}
+  .toc nav a.active .n{color:var(--accent)}
+  .toc-gh{display:flex;align-items:center;gap:9px;margin:16px 10px 0;padding:9px 12px;
+    border:1px solid var(--line);border-radius:9px;background:var(--surface);
+    color:var(--ink-2);font-size:12.5px;font-weight:600;box-shadow:var(--shadow)}
+  .toc-gh:hover{color:var(--accent);border-color:var(--accent);text-decoration:none}
+  .toc-gh svg{width:16px;height:16px;fill:currentColor;flex-shrink:0}
+  .toc-gh .arr{margin-left:auto;color:var(--ink-3);font-size:12px}
+  .toc-gh:hover .arr{color:var(--accent)}
+
+  .main{flex:1;min-width:0;padding:0 52px 120px;max-width:1010px}
+
+  /* hero */
+  .hero{padding:64px 0 38px;border-bottom:1px solid var(--line);margin-bottom:18px}
+  .hero .eyebrow{color:var(--accent);font-weight:700;font-size:12.5px;letter-spacing:1.4px;
+    text-transform:uppercase}
+  .hero h1{font-size:38px;line-height:1.2;margin:14px 0 10px;letter-spacing:-.5px;font-weight:800}
+  .hero .lede{font-size:17px;color:var(--ink-2);max-width:700px}
+  .hero .repo{margin-top:18px;font-family:var(--mono);font-size:12.5px;color:var(--ink-3)}
+  .statbar{display:flex;flex-wrap:wrap;gap:11px;margin-top:26px}
+  .stat{background:var(--surface);border:1px solid var(--line);border-radius:11px;
+    padding:12px 16px;box-shadow:var(--shadow);min-width:118px}
+  .stat .v{font-size:21px;font-weight:800;color:var(--accent);font-variant-numeric:tabular-nums}
+  .stat .l{font-size:11.5px;color:var(--ink-3);margin-top:1px}
+
+  /* sections */
+  section{padding-top:46px}
+  h2{font-size:25px;font-weight:800;letter-spacing:-.3px;margin-bottom:6px;
+    display:flex;align-items:baseline;gap:12px;scroll-margin-top:20px}
+  h2 .num{font-size:14px;color:var(--accent);font-weight:700;font-family:var(--mono);
+    background:var(--accent-soft);padding:3px 9px;border-radius:7px}
+  h3{font-size:17.5px;font-weight:700;margin:30px 0 9px;letter-spacing:-.2px}
+  h4{font-size:14.5px;font-weight:700;margin:20px 0 6px;color:var(--ink)}
+  p{margin:9px 0;color:var(--ink-2)}
+  .main p strong,.main li strong{color:var(--ink);font-weight:680}
+  .section-intro{font-size:15px;color:var(--ink-2);margin:8px 0 4px}
+  ul,ol{margin:9px 0 9px 4px;padding-left:22px;color:var(--ink-2)}
+  li{margin:5px 0}
+  hr.div{border:none;border-top:1px solid var(--line);margin:8px 0 0}
+
+  /* callouts */
+  .box{border-radius:11px;padding:14px 17px;margin:16px 0;border:1px solid var(--line);
+    background:var(--surface);font-size:14px}
+  .box .bt{font-weight:700;font-size:12px;letter-spacing:.6px;text-transform:uppercase;
+    margin-bottom:4px;display:flex;align-items:center;gap:7px}
+  .box p{margin:4px 0;font-size:14px}
+  .box.insight{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 28%,transparent)}
+  .box.insight .bt{color:var(--accent)}
+  .box.note{background:color-mix(in srgb,var(--blue) 9%,var(--surface));
+    border-color:color-mix(in srgb,var(--blue) 30%,transparent)}
+  .box.note .bt{color:var(--blue)}
+  .box.warn{background:color-mix(in srgb,var(--amber) 11%,var(--surface));
+    border-color:color-mix(in srgb,var(--amber) 34%,transparent)}
+  .box.warn .bt{color:var(--amber)}
+  .box.danger{background:color-mix(in srgb,var(--red) 9%,var(--surface));
+    border-color:color-mix(in srgb,var(--red) 32%,transparent)}
+  .box.danger .bt{color:var(--red)}
+
+  /* tables */
+  .tw{overflow-x:auto;margin:16px 0;border:1px solid var(--line);border-radius:11px;box-shadow:var(--shadow)}
+  table{width:100%;border-collapse:collapse;font-size:13.3px;background:var(--surface)}
+  th,td{text-align:left;padding:9px 13px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:var(--surface-2);font-weight:700;color:var(--ink);font-size:12px;
+    text-transform:uppercase;letter-spacing:.5px;white-space:nowrap}
+  tr:last-child td{border-bottom:none}
+  td code{font-size:12px}
+  .tw.compact td,.tw.compact th{padding:6px 11px}
+  .nowrap{white-space:nowrap}
+
+  /* diagram cards */
+  .diagram{background:var(--surface);border:1px solid var(--line);border-radius:13px;
+    padding:20px 14px;margin:18px 0;text-align:center;box-shadow:var(--shadow)}
+  .diagram .mermaid{display:flex;justify-content:center}
+  .diagram .cap{font-size:12px;color:var(--ink-3);margin-top:10px;font-style:italic}
+
+  /* code blocks */
+  pre{background:var(--code-bg);border:1px solid var(--line);border-radius:11px;
+    padding:14px 16px;overflow-x:auto;margin:13px 0;font-size:12.7px;line-height:1.62}
+  pre code{color:var(--ink-2);font-family:var(--mono)}
+  .cmt{color:var(--ink-3)}
+  .kw{color:var(--accent)}
+  .str{color:var(--green)}
+  .fn{color:var(--blue)}
+
+  /* concept grid */
+  .cgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:11px;margin:16px 0}
+  .concept{background:var(--surface);border:1px solid var(--line);border-radius:11px;
+    padding:13px 15px;box-shadow:var(--shadow)}
+  .concept .ct{font-weight:700;font-size:14px;color:var(--ink);display:flex;
+    align-items:center;gap:8px}
+  .concept .ct .tag{font-family:var(--mono);font-size:10.5px;background:var(--accent-soft);
+    color:var(--accent);padding:1.5px 6px;border-radius:5px;font-weight:600}
+  .concept p{font-size:12.8px;margin:5px 0 0;line-height:1.6}
+
+  .pill{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 8px;
+    border-radius:20px;background:var(--surface-2);border:1px solid var(--line);
+    color:var(--ink-2);margin:2px 3px 2px 0}
+  .pill.on{background:var(--accent-soft);border-color:transparent;color:var(--accent);font-weight:600}
+
+  /* filter bar + searchable table */
+  .filterbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:16px 0 10px}
+  .search{flex:1;min-width:200px;background:var(--surface);border:1px solid var(--line);
+    border-radius:9px;padding:8px 12px;font-size:13px;color:var(--ink);font-family:var(--sans)}
+  .search:focus{outline:none;border-color:var(--accent)}
+  .search::placeholder{color:var(--ink-3)}
+  .fpill{cursor:pointer;user-select:none}
+  tr.hide{display:none}
+  .empty-row td{color:var(--ink-3);font-style:italic;text-align:center}
+
+  /* collapsible */
+  details.coll{border:1px solid var(--line);border-radius:11px;background:var(--surface);
+    margin:14px 0;box-shadow:var(--shadow);overflow:hidden}
+  details.coll>summary{cursor:pointer;padding:12px 17px;font-weight:700;font-size:13.8px;
+    background:var(--surface-2);list-style:none;display:flex;align-items:center;gap:9px;color:var(--ink)}
+  details.coll>summary::-webkit-details-marker{display:none}
+  details.coll>summary::before{content:'▸';color:var(--accent);font-size:11px;transition:transform .15s}
+  details.coll[open]>summary::before{transform:rotate(90deg)}
+  details.coll .cbody{padding:6px 17px 15px}
+  details.coll .cbody pre:first-child{margin-top:10px}
+
+  /* verdict badge + source */
+  .vb{display:inline-block;font-size:10px;font-weight:700;padding:1.5px 7px;border-radius:20px;
+    font-family:var(--mono);letter-spacing:.3px;white-space:nowrap}
+  .vb.ok{background:color-mix(in srgb,var(--green) 16%,transparent);color:var(--green);
+    border:1px solid color-mix(in srgb,var(--green) 36%,transparent)}
+  .src{font-size:11px;color:var(--ink-3);margin-top:4px}
+  .src a{color:var(--ink-3);text-decoration:underline}
+  .srclist li{margin:7px 0;word-break:break-word;font-size:13px}
+  .srclist .stag{font-family:var(--mono);font-size:10.5px;color:var(--accent);
+    background:var(--accent-soft);padding:1px 6px;border-radius:5px;margin-right:7px}
+
+  /* step list */
+  .steps{counter-reset:st;list-style:none;padding-left:0;margin:12px 0}
+  .steps li{counter-increment:st;position:relative;padding-left:36px;margin:11px 0;color:var(--ink-2)}
+  .steps li::before{content:counter(st);position:absolute;left:0;top:1px;width:24px;height:24px;
+    background:var(--accent-soft);color:var(--accent);border-radius:7px;font-weight:700;
+    font-size:12px;display:flex;align-items:center;justify-content:center;font-family:var(--mono)}
+
+  .toggle{position:fixed;top:18px;right:22px;z-index:50;background:var(--surface);
+    border:1px solid var(--line);border-radius:9px;padding:7px 13px;cursor:pointer;
+    font-size:12.5px;color:var(--ink-2);box-shadow:var(--shadow);font-family:var(--sans)}
+  .toggle:hover{color:var(--accent);border-color:var(--accent)}
+
+  footer{margin-top:60px;padding-top:24px;border-top:1px solid var(--line);
+    font-size:12.5px;color:var(--ink-3)}
+  .lead-quote{border-left:3px solid var(--accent);padding:6px 0 6px 18px;margin:16px 0;
+    font-size:16px;color:var(--ink);font-style:italic}
+
+  @media(max-width:1080px){
+    .toc{display:none}
+    .main{padding:0 26px 80px}
+  }
+  @media(max-width:560px){
+    .cgrid{grid-template-columns:1fr}
+    .hero h1{font-size:29px}
+  }
+</style>
+</head>
+<body>
+<button class="toggle" onclick="toggleTheme()">◐ 切换主题</button>
+<div class="layout">
+
+<aside class="toc">
+  <div class="toc-brand">
+    <div class="toc-logo">DW</div>
+    <b>Dynamic Workflows</b>
+  </div>
+  <div class="toc-sub">Claude Code 动态工作流 · 使用调研</div>
+  <nav id="toc-nav">
+    <a href="#s1"><span class="n">01</span>概览与速读</a>
+    <a href="#s2"><span class="n">02</span>它是什么</a>
+    <a href="#s3"><span class="n">03</span>执行模型</a>
+    <a href="#s4"><span class="n">04</span>如何触发与上手</a>
+    <a href="#s5"><span class="n">05</span>监控 · 成本 · 控制</a>
+    <a href="#s6"><span class="n">06</span>限制与可用性</a>
+    <a href="#s7"><span class="n">07</span>脚本 API 参考</a>
+    <a href="#s8"><span class="n">08</span>pipeline vs parallel</a>
+    <a href="#s9"><span class="n">09</span>编排模式(可筛选)</a>
+    <a href="#s10"><span class="n">10</span>何时用 / 何时别用</a>
+    <a href="#s11"><span class="n">11</span>真实案例</a>
+    <a href="#s12"><span class="n">12</span>完整实战示例</a>
+    <a href="#s13"><span class="n">13</span>注意事项与小结</a>
+    <a href="#s14"><span class="n">14</span>来源</a>
+  </nav>
+  <a class="toc-gh" href="https://github.com/cclank/cc-dynamic-workflows" target="_blank" rel="noopener">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"></path></svg>
+    <span>在 GitHub 开源</span>
+    <span class="arr">↗</span>
+  </a>
+</aside>
+
+<main class="main">
+
+<div class="hero">
+  <div class="eyebrow">Research Preview · 使用调研</div>
+  <h1>Claude Code 动态工作流(Dynamic Workflows)怎么用</h1>
+  <p class="lede">2026 年 5 月 28 日随 Claude Opus 4.8 发布的研究预览功能:你在 prompt 里带上 <code>workflow</code> 一词,Claude 就为任务<strong>现写一段 JavaScript 编排脚本</strong>,由独立 runtime 在后台执行,并行调度大量 subagent——把"计划、循环、分支、中间结果"搬进代码,主会话只接收最终答案。</p>
+  <div class="repo">来源:官方文档 code.claude.com/docs/en/workflows · 官方博客 · Opus 4.8 发布说明 · 多家媒体交叉验证</div>
+  <div class="statbar">
+    <div class="stat"><div class="v">1000</div><div class="l">单次最多 subagent</div></div>
+    <div class="stat"><div class="v">16</div><div class="l">同时并发上限</div></div>
+    <div class="stat"><div class="v">v2.1.154+</div><div class="l">最低 Claude Code 版本</div></div>
+    <div class="stat"><div class="v">750K</div><div class="l">Bun 案例:生成 Rust 行数</div></div>
+    <div class="stat"><div class="v">99.8%</div><div class="l">Bun 案例:测试通过率</div></div>
+    <div class="stat"><div class="v">11 天</div><div class="l">Bun 案例:首提交→合并</div></div>
+  </div>
+</div>
+
+<!-- ============ 1 ============ -->
+<section id="s1">
+  <h2><span class="num">01</span>概览与速读</h2>
+  <p class="section-intro">只有三分钟,看这一节就够。</p>
+
+  <p><strong>一句话:</strong>Dynamic Workflow 是 Claude 为你的任务<strong>现写、后台执行的 JavaScript 编排脚本</strong>,它在脚本里并行调度几十到上千个 subagent,彼此可以交叉验证,最后只把结论回灌到你的主会话。它专为<strong>单个上下文窗口装不下、或需要并行 + 验证</strong>的大任务而生:代码库级审计、大规模迁移、需交叉核对的研究。</p>
+
+  <div class="box insight">
+    <div class="bt">◆ 最快上手</div>
+    <p>在你的 prompt 里写上 <code>workflow</code> 这个词即可,例如:「<strong>用一个 workflow 审计这个仓库的 SQL 注入风险</strong>」。Claude 会自动拆解任务、写出编排脚本、后台跑起来。用 <code>/workflows</code> 看进度或中止;用 <code>/usage</code> 看花了多少额度。想让 Claude 对每个实质任务都默认起 workflow,开 <code>/effort ultracode</code>。</p>
+  </div>
+
+  <h3>三种"工作流"别混淆</h3>
+  <div class="tw compact">
+  <table>
+    <tr><th>概念</th><th>是什么</th><th>本报告焦点</th></tr>
+    <tr><td><b>Dynamic Workflow</b></td><td>Claude 现写 JS 脚本 + runtime 后台编排多 subagent(本功能)</td><td class="nowrap">✅ 是</td></tr>
+    <tr><td>Common workflows</td><td>官方文档里"探索代码 / 修 bug / 重构"等 <i>prompt 配方</i>,与编排脚本无关</td><td>否</td></tr>
+    <tr><td>Agent Teams</td><td>实验性、默认关闭的内置多实例编排,一个会话当"队长"用共享任务表协调</td><td>仅对比</td></tr>
+  </table>
+  </div>
+  <p class="src">来源:<a href="https://code.claude.com/docs/en/workflows">code.claude.com/docs/en/workflows</a> · <a href="https://code.claude.com/docs/en/common-workflows">common-workflows</a></p>
+
+  <h3>关键事实速查(均已交叉验证)</h3>
+  <div class="tw compact">
+  <table>
+    <tr><th>维度</th><th>事实</th><th>状态</th></tr>
+    <tr><td>发布</td><td>2026-05-28,随 <b>Claude Opus 4.8</b>,研究预览(research preview)</td><td><span class="vb ok">已验证</span></td></tr>
+    <tr><td>版本要求</td><td>Claude Code <code>v2.1.154</code> 或更高</td><td><span class="vb ok">已验证</span></td></tr>
+    <tr><td>同时并发</td><td><b>同一时刻</b>最多 <b>16</b> 个 subagent 在跑,多出的排队(CPU 核少则更少,实际 <code>min(16, 核数−2)</code>)</td><td><span class="vb ok">已验证</span></td></tr>
+    <tr><td>累计总量</td><td>整个运行<b>先后累计</b>最多 <b>1000</b> 个 subagent(防失控回路)</td><td><span class="vb ok">已验证</span></td></tr>
+    <tr><td>触发</td><td>prompt 含 <code>workflow</code> 一词;或 <code>/effort ultracode</code></td><td><span class="vb ok">已验证</span></td></tr>
+    <tr><td>可用范围</td><td>付费方案 + Anthropic API + Amazon Bedrock + Google Vertex AI + Microsoft Foundry</td><td><span class="vb ok">已验证</span></td></tr>
+  </table>
+  </div>
+</section>
+
+<!-- ============ 2 ============ -->
+<section id="s2">
+  <h2><span class="num">02</span>它到底是什么</h2>
+  <p class="section-intro">核心思想:把"计划"从对话搬进代码。</p>
+
+  <p>普通模式下,Claude 在<strong>自己的上下文里</strong>一步步推理执行——计划、循环、分支、中间结果全都占用 token,任务越长上下文越脏、越容易退化。Dynamic Workflow 把这套<strong>控制流(循环 / 条件 / 扇出)和中间数据搬进一段 JS 脚本</strong>,由独立 runtime 执行;主会话的上下文只保留<strong>最终答案</strong>。这就是它能突破单上下文窗口、扩展到上千 subagent 的根本原因。</p>
+
+  <div class="lead-quote">"A workflow moves the plan into code. 脚本自己持有循环、分支与中间结果,所以 Claude 的上下文只装最终答案。"</div>
+
+  <h3>与其他执行方式的区别</h3>
+  <div class="tw">
+  <table>
+    <tr><th></th><th>Subagents 子代理</th><th>Skills 技能</th><th>Workflows 工作流</th></tr>
+    <tr><td><b>本质</b></td><td>Claude 派出的一个 worker</td><td>Claude 遵循的指令</td><td><b>runtime 执行的脚本</b></td></tr>
+    <tr><td><b>谁决定下一步</b></td><td>Claude,逐回合</td><td>Claude,按 prompt</td><td><b>脚本</b></td></tr>
+    <tr><td><b>中间结果在哪</b></td><td>Claude 上下文窗口</td><td>Claude 上下文窗口</td><td><b>脚本变量</b></td></tr>
+    <tr><td><b>可复用的是</b></td><td>worker 定义</td><td>指令</td><td><b>编排本身</b></td></tr>
+    <tr><td><b>规模</b></td><td>每回合几个委派</td><td>同 subagent</td><td><b>每次运行几十到上百 agent</b></td></tr>
+    <tr><td><b>中断</b></td><td>重启该回合</td><td>重启该回合</td><td><b>同会话内可续跑</b></td></tr>
+  </table>
+  </div>
+  <p class="src">来源:<a href="https://code.claude.com/docs/en/workflows">官方文档 "When to use a workflow" 表</a></p>
+  <p>一句话:<strong>subagent / skill 里 Claude 是编排者</strong>,逐回合决定派谁、每个结果都落进它的上下文;<strong>workflow 把循环、分支、中间结果都搬进脚本</strong>,Claude 的上下文只剩最终答案。这也让 workflow 能施加可复用的质量套路(对抗互审、多角度起草择优),而不只是"多派几个 agent"。Agent Teams 是另一条实验性、默认关闭的多实例编排路线,仅作对比。</p>
+
+  <div class="box note">
+    <div class="bt">ℹ 为什么不是"模型在并行思考"</div>
+    <p>真正确定性的是<strong>脚本</strong>(JS 控制流),而非模型臆测。脚本决定派哪些 subagent、怎么扇出、怎么合并;每个 subagent 是一次真实的 Claude 调用。所以 workflow = <strong>确定性编排 + 模型化执行</strong>的组合,而不是让一个模型一次性"想很多"。</p>
+  </div>
+</section>
+
+<!-- ============ 3 ============ -->
+<section id="s3">
+  <h2><span class="num">03</span>执行模型</h2>
+  <p class="section-intro">从你敲下 prompt 到结果回灌,中间发生了什么。</p>
+
+  <div class="diagram">
+    <div class="mermaid">
+flowchart TB
+  U["你的 prompt(含 'workflow')"] --> M["主会话 Claude<br/>拆解任务 · 写出 JS 编排脚本"]
+  M --> RT["Workflow Runtime<br/>后台独立执行(异步)"]
+  RT --> P{"并发调度<br/>同时 ≤ 16"}
+  P --> A1["subagent · 阶段A"]
+  P --> A2["subagent · 阶段A"]
+  P --> A3["subagent · 阶段A<br/>(总数 ≤ 1000)"]
+  A1 --> V["汇总 / 交叉验证"]
+  A2 --> V
+  A3 --> V
+  V -->|"仅最终答案回灌"| M
+  M --> U2["回到你的上下文 · 通知完成"]
+    </div>
+    <div class="cap">图 1 · 动态工作流执行链路:脚本持有控制流与中间结果,主会话只收最终答案</div>
+  </div>
+
+  <ul>
+    <li><strong>隔离执行:</strong>runtime 在<strong>与对话隔离</strong>的环境里跑脚本,中间结果留在脚本变量里,不进 Claude 上下文。</li>
+    <li><strong>异步后台:</strong>启动后立即返回一个任务 id,workflow 在后台跑,主会话仍可交互;完成时通知你。</li>
+    <li><strong>并发受控:</strong>同时最多 16 个 subagent,多出的排队等空位;整个生命周期总量上限 1000。</li>
+    <li><strong>上下文干净:</strong>中间推理默认<strong>不</strong>回到主会话(除非脚本用 <code>log()</code> 输出),因此长任务不会撑爆上下文。</li>
+    <li><strong>可交叉验证:</strong>脚本可以让独立 subagent 互相审查彼此结论后再上报,或从多个角度起草方案再择优。</li>
+  </ul>
+  <p class="src">来源:<a href="https://code.claude.com/docs/en/workflows">官方文档</a> · <a href="https://claude.com/blog/introducing-dynamic-workflows-in-claude-code">官方博客</a>;并发 <code>min(16, 核数−2)</code> 来自运行时规范</p>
+</section>
+
+<!-- ============ 4 ============ -->
+<section id="s4">
+  <h2><span class="num">04</span>如何触发与上手</h2>
+  <p class="section-intro">三种触发方式;最快是先跑内置的 /deep-research。</p>
+
+  <div class="box insight">
+    <div class="bt">◆ 30 秒 Quickstart</div>
+    <p>直接跑内置 workflow:<code>/deep-research &lt;你的问题&gt;</code>。它从多个角度并行网搜、抓取并交叉核对来源、对每条主张<strong>投票</strong>,最后给一份<strong>带引用、已滤掉未通过核对主张</strong>的报告。(需 WebSearch 工具可用。)</p>
+  </div>
+
+  <h3>三种触发方式</h3>
+  <ol class="steps">
+    <li><strong>prompt 里带 <code>workflow</code> 一词</strong> —— 不改会话 effort,只把单个任务跑成 workflow。Claude Code 会<strong>高亮</strong>这个词并写脚本而非逐回合处理。<span class="kv">(误触发?按 <code>alt+w</code> 本次忽略高亮)</span><br/>例:<code>Run a workflow to audit every API endpoint under src/routes/ for missing auth checks</code></li>
+    <li><strong><code>/effort ultracode</code></strong> —— xhigh 推理 + 自动编排:Claude 对会话里每个实质任务都自行决定是否起 workflow(一个请求可能连起好几个:先理解代码、再改、再验证)。<strong>仅当前会话有效,新会话重置;用 <code>/effort high</code> 退回</strong>。只在支持 xhigh 的模型上可用。</li>
+    <li><strong>跑已有的 workflow 命令</strong> —— 内置的 <code>/deep-research</code>,或你<strong>保存过</strong>的 <code>/&lt;名字&gt;</code>。</li>
+  </ol>
+
+  <h3>运行前的审批</h3>
+  <p>CLI 里每次运行会弹出<strong>计划好的阶段</strong>和这些选项:</p>
+  <ul>
+    <li><strong>Yes, run it</strong> —— 开跑</li>
+    <li><strong>Yes, and don't ask again for &lt;name&gt; in &lt;path&gt;</strong> —— 开跑,且本项目此 workflow 以后不再问</li>
+    <li><strong>View raw script</strong> —— 先看脚本再决定(<code>Ctrl+G</code> 在编辑器打开;<code>Tab</code> 可在开跑前调整 prompt)</li>
+    <li><strong>No</strong> —— 取消</li>
+  </ul>
+  <p>是否弹审批取决于<strong>权限模式</strong>:默认 / acceptEdits 每次都问(除非选了"不再问");Auto 仅首次、ultracode 开启时跳过;Bypass / <code>claude -p</code> / Agent SDK 从不问,直接开跑。桌面 App 是一张含名称、阶段列表、用量警示的审批卡(Once / Always / Deny)。</p>
+
+  <div class="box note">
+    <div class="bt">ℹ subagent 的权限边界</div>
+    <p>无论你会话是什么权限模式,workflow spawn 的 subagent <strong>一律以 <code>acceptEdits</code> 模式运行</strong>并继承你的工具 allowlist,文件编辑自动批准。不在 allowlist 里的 shell / web fetch / MCP 调用仍可能在运行中弹确认——长运行前把需要的命令加进 allowlist 可避免打断。</p>
+  </div>
+
+  <h3>保存复用</h3>
+  <p>某次运行达到你要的效果后,<code>/workflows</code> 选中它、按 <code>s</code> 保存为命令。保存位置 <code>Tab</code> 切换:<code>.claude/workflows/</code>(项目级,随仓库共享)或 <code>~/.claude/workflows/</code>(个人级,所有项目可见、仅自己可见)。之后即可作为 <code>/&lt;名字&gt;</code> 复用;同名时项目级优先。</p>
+
+  <p class="src">来源:<a href="https://code.claude.com/docs/en/workflows">官方文档(Run a bundled workflow / Have Claude write a workflow / Approve the plan / Save for reuse)</a></p>
+</section>
+
+<!-- ============ 5 ============ -->
+<section id="s5">
+  <h2><span class="num">05</span>监控 · 成本 · 控制</h2>
+  <p class="section-intro">能起上千 agent 的功能,成本与可控性是第一位。</p>
+
+  <h3>用 /workflows 看与控</h3>
+  <p>运行在后台,随时 <code>/workflows</code> 列出运行中与已完成的 workflow,方向键选中、Enter 进入进度视图——每个阶段显示 <strong>agent 数、token 总量、耗时</strong>;还能钻进某个 agent 看它的 prompt、最近工具调用与结果。输入框下方的任务面板也有一行进度摘要。</p>
+
+  <div class="tw compact">
+  <table>
+    <tr><th>按键</th><th>动作</th></tr>
+    <tr><td><code>↑ / ↓</code></td><td>选择阶段或 agent</td></tr>
+    <tr><td><code>Enter / →</code></td><td>钻入阶段 / agent,读其 prompt、工具调用、结果</td></tr>
+    <tr><td><code>Esc</code></td><td>返回上一层</td></tr>
+    <tr><td><code>p</code></td><td><b>暂停 / 恢复</b>整个运行</td></tr>
+    <tr><td><code>x</code></td><td><b>停止</b>选中 agent;焦点在运行上时停止整个 workflow</td></tr>
+    <tr><td><code>r</code></td><td>重启选中的运行中 agent</td></tr>
+    <tr><td><code>s</code></td><td><b>保存</b>该运行的脚本为命令</td></tr>
+  </table>
+  </div>
+
+  <div class="box danger">
+    <div class="bt">⚠ 成本</div>
+    <p>一次 workflow 会 spawn 大量 agent,<strong>单次运行可能比在对话里做同一任务消耗明显更多 token</strong>;运行像普通会话一样计入你方案的<strong>用量与速率限制</strong>。好消息:随时从 <code>/workflows</code> 停止,<strong>不会丢失已完成的工作</strong>。</p>
+  </div>
+
+  <h3>控成本:盯住模型</h3>
+  <ul>
+    <li>workflow 里<strong>每个 agent 默认用你会话的模型</strong>,除非脚本把某阶段路由到别的模型。</li>
+    <li>大运行前先 <code>/model</code> 确认(尤其你平时会切到小模型做日常活时)。</li>
+    <li>描述任务时,可让 Claude 把<strong>不需要最强模型的阶段</strong>换成小模型。</li>
+  </ul>
+
+  <h3>关掉 workflow</h3>
+  <p>不想用时三选一:<code>/config</code> 里关掉 Dynamic workflows;或 <code>~/.claude/settings.json</code> 设 <code>"disableWorkflows": true</code>;或环境变量 <code>CLAUDE_CODE_DISABLE_WORKFLOWS=1</code>。组织级可用 managed settings。关闭后:bundled 命令不可用、<code>workflow</code> 词不再触发、<code>ultracode</code> 从 <code>/effort</code> 菜单移除。</p>
+
+  <p class="src">来源:<a href="https://code.claude.com/docs/en/workflows">官方文档(Watch the run / Cost / Turn workflows off)</a></p>
+</section>
+
+<!-- ============ 6 ============ -->
+<section id="s6">
+  <h2><span class="num">06</span>限制与可用性</h2>
+  <p class="section-intro">硬性数字与运行时约束,逐条可追溯。</p>
+
+  <h3>可用性</h3>
+  <p>研究预览(research preview),需 Claude Code <code>v2.1.154+</code>。可用于:<strong>所有付费方案(Pro / Max / Team / Enterprise)</strong> + Anthropic API + Amazon Bedrock + Google Cloud Vertex AI + Microsoft Foundry。<strong>Pro 上需在 <code>/config</code> 的 "Dynamic workflows" 行手动开启</strong>。可用界面:CLI、桌面 App、IDE 扩展、<code>claude -p</code> 无头模式、Agent SDK。</p>
+
+  <h3>运行时约束(官方 "Behavior and limits" 表)</h3>
+  <div class="tw">
+  <table>
+    <tr><th>约束</th><th>原因</th></tr>
+    <tr><td><b>不接受运行中用户输入</b><br/>(只有 agent 权限弹窗能暂停)</td><td>需要阶段间签字确认?把每个阶段拆成独立 workflow</td></tr>
+    <tr><td><b>脚本本身无文件系统 / shell 权限</b></td><td>读写与执行命令由 agent 做,脚本只负责编排</td></tr>
+    <tr><td><b>同时最多 16 个 agent</b>(CPU 核少则更少)</td><td>限制本机资源占用</td></tr>
+    <tr><td><b>单次运行总计 1000 个 agent</b></td><td>防止失控回路</td></tr>
+  </table>
+  </div>
+  <p class="src">来源:<a href="https://code.claude.com/docs/en/workflows">官方文档 Behavior and limits / Note</a>(并发"实际取 min(16, 核数−2)"为运行时规范补充)</p>
+
+  <div class="box note">
+    <div class="bt">ℹ 16 和 1000 不矛盾</div>
+    <p><b>同时并发 16</b> 限的是"任一时刻在跑几个";<b>累计 1000</b> 限的是"整个运行先后总共起过几个"。一次运行可以处理上千个子任务,但它们在 16 的并发闸门下<strong>排队轮流</strong>跑——像 16 个收银台服务一天 1000 位顾客,多的排队。</p>
+  </div>
+
+  <h3>续跑(resume)</h3>
+  <p>停止后可续跑:已完成的 agent 返回<strong>缓存结果</strong>,其余实时跑。从 <code>/workflows</code> 选中按 <code>p</code> 恢复,或让 Claude 用同一脚本重新启动。<strong>续跑仅限同一 Claude Code 会话</strong>——运行中退出 Claude Code,下次会话会从头跑。</p>
+
+  <details class="coll">
+    <summary>展开:6 条关键事实的独立验证记录</summary>
+    <div class="cbody">
+      <p>本报告用动态工作流的"验证阶段"对以下载重事实做了多源交叉核对,结论均为 <span class="vb ok">confirmed</span>:</p>
+      <ul>
+        <li><b>v2.1.154+</b> — 官方文档 Note、MarkTechPost</li>
+        <li><b>并发 16</b> — 官方 Behavior 表、MarkTechPost、TechCrunch</li>
+        <li><b>总量 1000</b> — 官方 Behavior 表、MarkTechPost、TechCrunch(均称"防失控回路")</li>
+        <li><b>research preview + 平台可用</b> — 官方文档 Note、Anthropic 发布说明</li>
+        <li><b>触发(workflow 词 / ultracode)</b> — 官方文档、第三方上手指南</li>
+        <li><b>Bun 案例数字</b> — Anthropic 官方博客、The New Stack</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<!-- ============ 7 ============ -->
+<section id="s7">
+  <h2><span class="num">07</span>脚本 API 参考</h2>
+  <p class="section-intro">给想看懂 / 自己写脚本的人。</p>
+
+  <div class="box warn">
+    <div class="bt">⚠ 来源说明</div>
+    <p>官方文档只在<strong>用户层面</strong>记录本功能(怎么触发 / 监控 / 保存 / 限制),<strong>不公开脚本 DSL 的源码级 API</strong>(你可以在审批时用 "View raw script" 看到 Claude 实际写的脚本)。下列<strong>精确签名与语义来自 Claude Code 运行时规范</strong>,用于理解脚本结构;研究预览阶段细节可能变化。</p>
+  </div>
+
+  <h3>脚本骨架:<code>meta</code> 块 + 编排原语</h3>
+  <pre><code><span class="kw">export const</span> meta = {
+  name: <span class="str">'find-flaky-tests'</span>,
+  description: <span class="str">'Find flaky tests and propose fixes'</span>,  <span class="cmt">// 必填,会显示在权限弹窗</span>
+  phases: [                                            <span class="cmt">// 每个 phase() 一项</span>
+    { title: <span class="str">'Scan'</span>, detail: <span class="str">'grep test logs for retries'</span> },
+    { title: <span class="str">'Fix'</span>,  detail: <span class="str">'one agent per flaky test'</span> },
+  ],
+}
+<span class="cmt">// meta 必须是纯字面量:不能有变量/函数调用/展开/模板插值</span>
+
+<span class="fn">phase</span>(<span class="str">'Scan'</span>)
+<span class="kw">const</span> flaky = <span class="kw">await</span> <span class="fn">agent</span>(<span class="str">'grep CI logs for retry markers'</span>, { schema: FLAKY_SCHEMA })
+
+<span class="fn">phase</span>(<span class="str">'Fix'</span>)
+<span class="kw">const</span> fixes = <span class="kw">await</span> <span class="fn">parallel</span>(flaky.tests.<span class="fn">map</span>(t => () =>
+  <span class="fn">agent</span>(<span class="str">`Propose a fix for flaky test ${t.name}`</span>, { schema: FIX_SCHEMA })
+))
+<span class="kw">return</span> { fixes }</code></pre>
+
+  <h3>核心原语</h3>
+  <div class="tw">
+  <table>
+    <tr><th>原语</th><th>签名 / 返回</th><th>作用</th></tr>
+    <tr><td><code>agent()</code></td><td><code>agent(prompt, opts?)</code> → 文本;传 <code>schema</code> 则返回校验过的对象;被跳过返回 <code>null</code></td><td>派一个 subagent。<code>opts</code>:<code>label / phase / schema / model / isolation:'worktree' / agentType</code></td></tr>
+    <tr><td><code>parallel()</code></td><td><code>parallel(thunks)</code> → 结果数组(<b>屏障</b>)</td><td>并发跑完<strong>全部</strong>再返回;失败的 thunk 变 <code>null</code>,用 <code>.filter(Boolean)</code></td></tr>
+    <tr><td><code>pipeline()</code></td><td><code>pipeline(items, ...stages)</code> → 数组(<b>无屏障</b>)</td><td>每个 item 独立流过所有阶段;阶段回调收 <code>(prevResult, originalItem, index)</code></td></tr>
+    <tr><td><code>phase()</code></td><td><code>phase(title)</code></td><td>开启新阶段,之后的 <code>agent()</code> 归到该进度分组</td></tr>
+    <tr><td><code>log()</code></td><td><code>log(message)</code></td><td>向用户输出进度行(显示在进度树上方)</td></tr>
+    <tr><td><code>budget</code></td><td><code>{ total, spent(), remaining() }</code></td><td>本轮 token 目标(硬上限)。可据此动态循环或静态扩缩规模</td></tr>
+    <tr><td><code>args</code></td><td>调用时传入的值,原样可读</td><td>参数化命名 workflow(研究问题 / 目标路径 / 配置)</td></tr>
+    <tr><td><code>workflow()</code></td><td><code>workflow(nameOrRef, args?)</code></td><td>内联跑另一个 workflow 作为子步骤(仅一层嵌套)</td></tr>
+  </table>
+  </div>
+
+  <details class="coll">
+    <summary>展开:structured output(schema) 与 budget 的用法</summary>
+    <div class="cbody">
+      <p><b>结构化输出:</b>给 <code>agent()</code> 传一个 JSON Schema,subagent 会被强制调用结构化输出工具,<code>agent()</code> 直接返回校验过的对象——无需自己解析,模型不匹配会自动重试。</p>
+      <p><b>按预算扩缩(需先判 <code>budget.total</code>,否则 <code>remaining()</code> 为 Infinity 会一直跑到 1000 上限):</b></p>
+      <pre><code><span class="kw">const</span> bugs = []
+<span class="kw">while</span> (budget.total && budget.<span class="fn">remaining</span>() > <span class="kw">50_000</span>) {
+  <span class="kw">const</span> r = <span class="kw">await</span> <span class="fn">agent</span>(<span class="str">'Find bugs in this codebase.'</span>, { schema: BUGS })
+  bugs.<span class="fn">push</span>(...r.bugs)
+  <span class="fn">log</span>(<span class="str">`${bugs.length} found, ${Math.round(budget.remaining()/1000)}k left`</span>)
+}</code></pre>
+      <p><b>worktree 隔离:</b><code>isolation:'worktree'</code> 给会并行改文件的 agent 各自独立 git worktree,避免冲突(较贵,仅在需要时用)。</p>
+    </div>
+  </details>
+
+  <div class="box warn">
+    <div class="bt">⚠ 脚本是纯 JavaScript,不是 TypeScript</div>
+    <p>类型注解 / interface / 泛型会解析失败。且 <code>Date.now()</code> / <code>Math.random()</code> / 无参 <code>new Date()</code> <strong>会抛错</strong>(否则会破坏续跑的可复现性)——需要时间戳就从 <code>args</code> 传入,需要随机就按 index 变化 prompt。</p>
+  </div>
+  <p class="src">来源:Claude Code 运行时规范(第一手);概念框架见 <a href="https://code.claude.com/docs/en/workflows">官方文档</a></p>
+</section>
+
+<!-- ============ 8 ============ -->
+<section id="s8">
+  <h2><span class="num">08</span>pipeline vs parallel:最该想清楚的取舍</h2>
+  <p class="section-intro">默认用 pipeline;只有真正需要"所有结果一起"时才用 parallel 屏障。</p>
+
+  <p><code>pipeline()</code> 让每个 item <strong>独立</strong>流过各阶段——item A 可以在阶段 3,而 item B 还在阶段 1。墙钟时间 = <strong>最慢的单条链</strong>,而不是"每阶段最慢之和"。<code>parallel()</code> 是<strong>屏障</strong>:必须等齐上一阶段全部结果才进下一步,慢的拖累快的。</p>
+
+  <div class="diagram">
+    <div class="mermaid">
+flowchart LR
+  subgraph PIPE["pipeline() · 无屏障(默认)"]
+    direction LR
+    A1["A · Find"] --> A2["A · Verify"]
+    B1["B · Find(较慢)"] --> B2["B · Verify"]
+  end
+    </div>
+    <div class="cap">图 2 · B 还在 Find 时,A 已能进入 Verify —— 不浪费快 agent 的空闲</div>
+  </div>
+
+  <div class="tw">
+  <table>
+    <tr><th>什么时候用屏障(parallel) ✅</th><th>什么时候<b>不</b>该用屏障 ❌</th></tr>
+    <tr><td>下一阶段需要<b>全集</b>:跨所有结果去重 / 合并后再做下游</td><td>"我只是要 flatten/map/filter"——放进 pipeline 的一个阶段里做</td></tr>
+    <tr><td>需要<b>早退</b>:总数为 0 就整体跳过(如 0 bug → 跳过验证)</td><td>"阶段概念上独立"——独立 ≠ 需要同步,pipeline 正是建模这个</td></tr>
+    <tr><td>下一阶段 prompt 要<b>引用"其它发现"</b>做对比</td><td>"代码更干净"——屏障延迟是真实成本</td></tr>
+  </table>
+  </div>
+
+  <div class="box insight">
+    <div class="bt">◆ 经验法则</div>
+    <p>如果你写出"<code>parallel</code> → 一段无跨 item 依赖的 transform → 又一个 <code>parallel</code>",那中间的 transform 不需要屏障,改写成 pipeline 的一个阶段即可。<strong>拿不准就用 pipeline。</strong></p>
+  </div>
+  <p class="src">来源:Claude Code 运行时规范;模式定位见 <a href="https://code.claude.com/docs/en/workflows">官方文档</a></p>
+</section>
+
+<!-- ============ 9 ============ -->
+<section id="s9">
+  <h2><span class="num">09</span>编排模式(可搜索 / 可筛选)</h2>
+  <p class="section-intro">这些是工具箱,按任务自由组合。输入关键词或点分类筛选。</p>
+
+  <div class="filterbar">
+    <input id="pq" class="search" type="text" placeholder="🔍 搜索模式 / 用途…(如 验证、loop、去重)">
+    <span class="pill fpill on" data-cat="all">全部</span>
+    <span class="pill fpill" data-cat="orch">编排</span>
+    <span class="pill fpill" data-cat="verify">验证</span>
+    <span class="pill fpill" data-cat="find">发现</span>
+    <span class="pill fpill" data-cat="scale">扩展</span>
+  </div>
+
+  <div class="tw">
+  <table id="ptable">
+    <thead>
+      <tr><th>模式</th><th>类别</th><th>做什么</th><th>何时使用</th></tr>
+    </thead>
+    <tbody>
+      <tr data-cat="orch"><td><b>pipeline(默认)</b></td><td>编排</td><td>每个 item 独立流过各阶段,无屏障</td><td>绝大多数多阶段工作的默认选择</td></tr>
+      <tr data-cat="orch"><td><b>parallel(屏障)</b></td><td>编排</td><td>并发跑完全部再返回</td><td>下一步真的需要全集:去重 / 合并 / 早退 / 跨 item 比较</td></tr>
+      <tr data-cat="orch"><td><b>worktree 隔离</b></td><td>编排</td><td>每个 agent 各自独立 git worktree</td><td>多个 agent 并行改文件、否则会冲突时</td></tr>
+      <tr data-cat="verify"><td><b>adversarial verify</b><br/>对抗验证</td><td>验证</td><td>对每条发现派 N 个"怀疑者",各自试图<b>推翻</b>;多数推翻则丢弃</td><td>防止"看似合理实则错"的结论混入</td></tr>
+      <tr data-cat="verify"><td><b>perspective-diverse verify</b><br/>多视角验证</td><td>验证</td><td>每个验证者用不同视角(正确性 / 安全 / 性能 / 可复现)</td><td>一条发现可能以多种方式出错时,比 N 个相同怀疑者更强</td></tr>
+      <tr data-cat="verify"><td><b>judge panel</b><br/>评审团</td><td>验证</td><td>从不同角度生成 N 个独立方案,并行评分,从胜者综合并嫁接亚军亮点</td><td>解空间很宽的设计 / 方案题,胜过"一次成稿反复改"</td></tr>
+      <tr data-cat="find"><td><b>loop-until-dry</b><br/>跑到无新发现</td><td>发现</td><td>持续派 finder,直到连续 K 轮没有新结果才停</td><td>未知规模的发现(bug / issue / 边界),简单计数会漏尾部</td></tr>
+      <tr data-cat="find"><td><b>multi-modal sweep</b><br/>多模式扫描</td><td>发现</td><td>多个 agent 各用一种搜法(按容器 / 内容 / 实体 / 时间)</td><td>单一搜索角度覆盖不全时</td></tr>
+      <tr data-cat="find"><td><b>completeness critic</b><br/>完整性批判</td><td>发现</td><td>最后派一个 agent 问"还差什么——没跑的模态 / 没验的断言 / 没读的源"</td><td>收尾查漏,其发现作为下一轮工作</td></tr>
+      <tr data-cat="scale"><td><b>budget scaling</b><br/>按预算扩缩</td><td>扩展</td><td>按 token 预算动态决定 fleet 规模或循环深度</td><td>用户给了用量目标("+500k")时;并把被砍掉的部分 log 出来</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>最常用的组合:评审 → 验证(pipeline)</h3>
+  <pre><code><span class="kw">const</span> results = <span class="kw">await</span> <span class="fn">pipeline</span>(
+  DIMENSIONS,
+  d => <span class="fn">agent</span>(d.prompt, { label: <span class="str">`review:${d.key}`</span>, phase: <span class="str">'Review'</span>, schema: FINDINGS }),
+  review => <span class="fn">parallel</span>(review.findings.<span class="fn">map</span>(f => () =>
+    <span class="fn">agent</span>(<span class="str">`Adversarially verify: ${f.title}`</span>, { phase: <span class="str">'Verify'</span>, schema: VERDICT })
+      .<span class="fn">then</span>(v => ({ ...f, verdict: v }))))
+)
+<span class="kw">const</span> confirmed = results.<span class="fn">flat</span>().<span class="fn">filter</span>(Boolean).<span class="fn">filter</span>(f => f.verdict?.isReal)
+<span class="cmt">// 维度'bugs'的发现在验证时,维度'perf'还在评审 —— 不浪费墙钟</span></code></pre>
+  <p class="src">来源:Claude Code 运行时规范;对抗验证 / 多角度起草见 <a href="https://claude.com/blog/introducing-dynamic-workflows-in-claude-code">官方博客</a></p>
+</section>
+
+<!-- ============ 10 ============ -->
+<section id="s10">
+  <h2><span class="num">10</span>何时用 / 何时别用</h2>
+  <p class="section-intro">这不是默认工具——刻意使用。</p>
+
+  <div class="cgrid">
+    <div class="concept">
+      <div class="ct">✅ 适合</div>
+      <p>代码库级审计(bug 猎取、安全审计、profiler 引导的性能优化);大规模迁移;需要交叉核对的研究;任何"单上下文装不下"或"需并行 + 验证"的大任务。</p>
+    </div>
+    <div class="concept">
+      <div class="ct">🚫 不适合</div>
+      <p>评论者普遍认为多 agent workflow 对<strong>约 95% 的日常开发任务并不划算</strong>,目前是一种<strong>昂贵且实验性</strong>的方式,用来啃更大的项目。小改、单文件、问答类——内联更好。</p>
+    </div>
+  </div>
+
+  <div class="box insight">
+    <div class="bt">◆ 按需扩缩</div>
+    <p>规模要匹配请求:"找找有没有 bug" → 几个 finder + 单票验证;"彻底审计 / 要全面" → 更大的 finder 池 + 3–5 票对抗验证 + 综合阶段。拿不准时:研究 / 审计 / 复核类倾向更彻底,快速检查类倾向更简洁。</p>
+  </div>
+  <p class="src">来源:<a href="https://shipyard.build/blog/claude-code-multi-agent/">Shipyard</a> · <a href="https://www.marktechpost.com/2026/05/28/anthropic-ships-claude-opus-4-8-alongside-dynamic-workflows-and-cheaper-fast-mode-with-workflows-capped-at-1000-subagents/">MarkTechPost</a> · <a href="https://code.claude.com/docs/en/workflows">官方文档</a></p>
+</section>
+
+<!-- ============ 11 ============ -->
+<section id="s11">
+  <h2><span class="num">11</span>真实案例</h2>
+  <p class="section-intro">旗舰证据点 + 早期用法。</p>
+
+  <div class="box insight">
+    <div class="bt">◆ Bun:Zig → Rust 移植(旗舰案例)</div>
+    <p>Bun 作者 <strong>Jarred Sumner</strong> 用动态工作流把 Bun 从 Zig 移植到 Rust:生成约 <strong>75 万行 Rust</strong>,既有测试套件约 <strong>99.8% 通过</strong>,从首次提交到合并约 <strong>11 天</strong>。这是官方用来证明"workflow 规模能力"的头号案例。<span class="vb ok">已验证</span></p>
+  </div>
+
+  <h3>其它被点名的用途</h3>
+  <ul>
+    <li><strong>代码库级 bug 猎取</strong> —— 全仓并行找 bug。</li>
+    <li><strong>profiler 引导的性能优化审计</strong> —— 按性能画像批量定位优化点。</li>
+    <li><strong>安全审计</strong> —— 多维并行发现 + 交叉验证。</li>
+    <li><strong>大规模迁移 / 交叉核对研究</strong> —— 官方框定的典型场景。</li>
+  </ul>
+
+  <div class="box note">
+    <div class="bt">ℹ 数字看待方式</div>
+    <p>案例数字为<strong>厂商自述</strong>(Anthropic 博客),The New Stack 等在发布报道中转述。作为能力上限的参考,而非保证。</p>
+  </div>
+  <p class="src">来源:<a href="https://claude.com/blog/introducing-dynamic-workflows-in-claude-code">官方博客</a> · <a href="https://thenewstack.io/claude-opus-48-release/">The New Stack</a></p>
+</section>
+
+<!-- ============ 12 ============ -->
+<section id="s12">
+  <h2><span class="num">12</span>完整实战示例</h2>
+  <p class="section-intro">最有说服力的例子——本报告就是用下面这个 workflow 生成的。</p>
+
+  <p>我用一个动态工作流来调研动态工作流本身:<strong>研究阶段</strong>并行派 7 个域 agent 抓官方文档/博客/发布说明并各返回结构化发现;<strong>验证阶段</strong>对 6 条载重事实做多源交叉核对。1 分 38 秒返回,6 条事实全部 <span class="vb ok">confirmed</span>。下面是该脚本的忠实精简版:</p>
+
+  <pre><code><span class="kw">export const</span> meta = {
+  name: <span class="str">'research-dynamic-workflows'</span>,
+  description: <span class="str">'Deep research on Claude Code Dynamic Workflows'</span>,
+  phases: [
+    { title: <span class="str">'Research'</span>, detail: <span class="str">'7 parallel domain agents fetch official docs/blog'</span> },
+    { title: <span class="str">'Verify'</span>,   detail: <span class="str">'cross-source check of load-bearing facts'</span> },
+  ],
+}
+
+<span class="cmt">// 每个 agent 用 schema 强制返回 {topic, summary, facts[{claim,detail,sources}], ...}</span>
+<span class="fn">phase</span>(<span class="str">'Research'</span>)
+<span class="kw">const</span> research = <span class="kw">await</span> <span class="fn">parallel</span>(TOPICS.<span class="fn">map</span>(t => () =>
+  <span class="fn">agent</span>(t.prompt, { label: <span class="str">`research:${t.key}`</span>, phase: <span class="str">'Research'</span>, schema: RESEARCH_SCHEMA })
+))
+
+<span class="fn">phase</span>(<span class="str">'Verify'</span>)
+<span class="kw">const</span> verifications = <span class="kw">await</span> <span class="fn">parallel</span>(CLAIMS.<span class="fn">map</span>(c => () =>
+  <span class="fn">agent</span>(<span class="str">`独立核对这条事实(≥2 个可信来源): "${c.text}"。confirmed/contradicted/unclear`</span>,
+    { label: <span class="str">`verify:${c.key}`</span>, phase: <span class="str">'Verify'</span>, schema: VERIFY_SCHEMA })
+))
+
+<span class="kw">return</span> { research: research.<span class="fn">filter</span>(Boolean), verifications: verifications.<span class="fn">filter</span>(Boolean) }</code></pre>
+
+  <div class="box note">
+    <div class="bt">ℹ 这里为什么用 parallel 而不是 pipeline</div>
+    <p>因为"综合"这一步(写报告)需要<strong>全部</strong>研究结果一起——这是屏障少数正当场景之一(全集合成)。若研究与验证能逐条流水化,则应改用 pipeline:某条发现验证时,其它还在研究,不浪费墙钟。</p>
+  </div>
+</section>
+
+<!-- ============ 13 ============ -->
+<section id="s13">
+  <h2><span class="num">13</span>注意事项与小结</h2>
+
+  <h3>使用时记住</h3>
+  <ul>
+    <li><strong>研究预览:</strong>限制与行为可能变化;需 <code>v2.1.154+</code>,Pro 还要在 <code>/config</code> 开启。</li>
+    <li><strong>成本敏感:</strong>一次能起上千 agent,计入用量与速率限制;大运行前看 <code>/model</code>,跑偏就 <code>/workflows</code> 停(不丢已完成工作)。</li>
+    <li><strong>编排不碰 I/O:</strong>脚本本身无文件系统 / shell 权限、不接受运行中输入(只有 agent 权限弹窗能暂停);需阶段间人工签字就拆成多个 workflow。</li>
+    <li><strong>默认 pipeline:</strong>屏障(parallel)只在真要全集时用,否则白白浪费墙钟。</li>
+    <li><strong>验证再上报:</strong>对抗 / 多视角验证能显著降低"看似对实则错";去重要对"所有见过的"去重,否则循环不收敛。</li>
+    <li><strong>可复现约束:</strong>脚本是纯 JS;<code>Date.now()</code> / <code>Math.random()</code> 不可用(为支持续跑);续跑仅限同一会话。</li>
+    <li><strong>不是默认工具:</strong>约 95% 任务不需要它——刻意用在大审计 / 大迁移 / 交叉验证研究上。</li>
+  </ul>
+
+  <div class="box insight">
+    <div class="bt">◆ 尾声</div>
+    <p>Dynamic Workflows 的全部价值可归结为一句话:<strong>把"计划"从对话搬进代码</strong>。脚本持有循环、分支与中间结果,runtime 在后台并行调度上千 subagent 并让它们互相验证,主会话只收一个干净的最终答案。这让 Claude Code 能啃下"单上下文装不下"的任务——代价是真金白银的用量和"刻意使用"的纪律。它不取代日常的内联协作,而是在你需要<strong>规模 + 确定性编排 + 交叉验证</strong>时,多给你一档。</p>
+  </div>
+</section>
+
+<!-- ============ 14 ============ -->
+<section id="s14">
+  <h2><span class="num">14</span>来源</h2>
+  <p class="section-intro">所有断言可追溯到下列来源;API 精确签名另注为"运行时规范(第一手)"。</p>
+
+  <h4>官方</h4>
+  <ul class="srclist">
+    <li><span class="stag">docs</span><a href="https://code.claude.com/docs/en/workflows">code.claude.com/docs/en/workflows</a> — Orchestrate subagents at scale with dynamic workflows(权威文档)</li>
+    <li><span class="stag">blog</span><a href="https://claude.com/blog/introducing-dynamic-workflows-in-claude-code">claude.com/blog/introducing-dynamic-workflows-in-claude-code</a> — 官方发布博客(含 Bun 案例、对抗验证)</li>
+    <li><span class="stag">news</span><a href="https://www.anthropic.com/news/claude-opus-4-8">anthropic.com/news/claude-opus-4-8</a> — Opus 4.8 发布说明</li>
+    <li><span class="stag">docs</span><a href="https://code.claude.com/docs/en/common-workflows">code.claude.com/docs/en/common-workflows</a> — Common workflows(prompt 配方,区别于本功能)</li>
+  </ul>
+
+  <h4>媒体 / 第三方(用于交叉验证)</h4>
+  <ul class="srclist">
+    <li><span class="stag">media</span><a href="https://techcrunch.com/2026/05/28/anthropic-releases-opus-4-8-with-new-dynamic-workflow-tool/">TechCrunch</a> — Opus 4.8 + dynamic workflow 工具(并发/总量上限)</li>
+    <li><span class="stag">media</span><a href="https://www.marktechpost.com/2026/05/28/anthropic-ships-claude-opus-4-8-alongside-dynamic-workflows-and-cheaper-fast-mode-with-workflows-capped-at-1000-subagents/">MarkTechPost</a> — 版本要求 v2.1.154、16/1000 上限、可用范围</li>
+    <li><span class="stag">media</span><a href="https://thenewstack.io/claude-opus-48-release/">The New Stack</a> — 发布综述(转述 Bun 案例数字)</li>
+    <li><span class="stag">guide</span><a href="https://agentpedia.codes/blog/claude-opus-4-8-claude-code-workflows">Agentpedia</a> — 第三方分步上手指南(触发示例)</li>
+    <li><span class="stag">guide</span><a href="https://shipyard.build/blog/claude-code-multi-agent/">Shipyard</a> — 多 agent 编排取舍("95% 任务不需要")</li>
+  </ul>
+</section>
+
+<footer>
+  <p>本报告由一个 Claude Code <b>动态工作流</b>调研生成:研究阶段 7 个并行域 agent 抓取官方文档 / 博客 / 发布说明,验证阶段 6 条载重事实多源交叉核对(全部 confirmed)。脚本 API 的精确签名来自 Claude Code 运行时规范(第一手)。</p>
+  <p>事实性数字以官方与多家媒体一致口径为准;案例数字为厂商自述。功能处于 research preview,细节可能变化。</p>
+  <p style="margin-top:8px;color:var(--ink-3)">生成于 2026-05-29 · 仅供技术理解,非官方文档</p>
+</footer>
+
+</main>
+</div>
+
+<script>
+  // theme
+  function applyTheme(t){
+    document.documentElement.setAttribute('data-theme',t);
+    try{localStorage.setItem('dw-report-theme',t)}catch(e){}
+  }
+  function toggleTheme(){
+    const cur=document.documentElement.getAttribute('data-theme');
+    applyTheme(cur==='dark'?'light':'dark');
+  }
+  (function(){
+    let saved='light';
+    try{saved=localStorage.getItem('dw-report-theme')||'light'}catch(e){}
+    applyTheme(saved);
+  })();
+
+  // mermaid
+  mermaid.initialize({startOnLoad:true,theme:'neutral',securityLevel:'loose',
+    flowchart:{curve:'basis'},themeVariables:{fontFamily:'-apple-system,Segoe UI,sans-serif'}});
+
+  // scrollspy
+  const links=[...document.querySelectorAll('#toc-nav a')];
+  const sections=links.map(a=>document.querySelector(a.getAttribute('href'))).filter(Boolean);
+  function spy(){
+    let idx=0;
+    const y=window.scrollY+140;
+    sections.forEach((s,i)=>{if(s.offsetTop<=y)idx=i});
+    links.forEach((l,i)=>l.classList.toggle('active',i===idx));
+  }
+  window.addEventListener('scroll',spy,{passive:true});
+  window.addEventListener('load',spy);
+  spy();
+
+  // patterns filter (search + category)
+  (function(){
+    const q=document.getElementById('pq');
+    const tbody=document.querySelector('#ptable tbody');
+    if(!q||!tbody)return;
+    const rows=[...tbody.querySelectorAll('tr')];
+    const pills=[...document.querySelectorAll('.fpill')];
+    let cat='all';
+    const empty=document.createElement('tr');
+    empty.className='empty-row';
+    empty.innerHTML='<td colspan="4">没有匹配的模式</td>';
+    function pf(){
+      const t=(q.value||'').toLowerCase().trim();
+      let shown=0;
+      rows.forEach(r=>{
+        const okCat=cat==='all'||r.dataset.cat===cat;
+        const okText=!t||r.textContent.toLowerCase().includes(t);
+        const vis=okCat&&okText;
+        r.classList.toggle('hide',!vis);
+        if(vis)shown++;
+      });
+      if(shown===0){if(!empty.isConnected)tbody.appendChild(empty);}
+      else if(empty.isConnected)empty.remove();
+    }
+    q.addEventListener('input',pf);
+    pills.forEach(p=>p.addEventListener('click',()=>{
+      cat=p.dataset.cat;
+      pills.forEach(x=>x.classList.toggle('on',x===p));
+      pf();
+    }));
+  })();
+</script>
+</body>
+</html>
