@@ -620,7 +620,7 @@ flowchart LR
 )
 <span class="kw">const</span> confirmed = results.<span class="fn">flat</span>().<span class="fn">filter</span>(Boolean).<span class="fn">filter</span>(f => f.verdict?.isReal)
 <span class="cmt">// 维度'bugs'的发现在验证时,维度'perf'还在评审 —— 不浪费墙钟</span></code></pre>
-  <p class="src">来源:Claude Code 运行时规范;对抗验证 / 多角度起草见 <a href="https://claude.com/blog/introducing-dynamic-workflows-in-claude-code">官方博客</a></p>
+  <p class="src">来源分层:<b>对抗验证 / 多角度起草</b>为 <a href="https://claude.com/blog/introducing-dynamic-workflows-in-claude-code">官方博客</a>明确;<code>pipeline</code>/<code>parallel</code> 为脚本 API;<b>judge panel、loop-until-dry、multi-modal sweep</b> 为社区 / 运行时归纳的实践;<b>completeness critic</b> 等属合理实践、未必是官方术语。</p>
 </section>
 
 <!-- ============ 10 ============ -->
@@ -635,7 +635,7 @@ flowchart LR
     </div>
     <div class="concept">
       <div class="ct">🚫 不适合</div>
-      <p>评论者普遍认为多 agent workflow 对<strong>约 95% 的日常开发任务并不划算</strong>,目前是一种<strong>昂贵且实验性</strong>的方式,用来啃更大的项目。小改、单文件、问答类——内联更好。</p>
+      <p>多 agent workflow 对<strong>绝大多数日常开发任务并不划算</strong>(有评论者估约 95%,系第三方观点、非官方数据),目前是一种<strong>昂贵且实验性</strong>的方式,用来啃更大的项目。小改、单文件、问答类——内联更好。</p>
     </div>
   </div>
 
@@ -719,7 +719,7 @@ flowchart LR
     <li><strong>默认 pipeline:</strong>屏障(parallel)只在真要全集时用,否则白白浪费墙钟。</li>
     <li><strong>验证再上报:</strong>对抗 / 多视角验证能显著降低"看似对实则错";去重要对"所有见过的"去重,否则循环不收敛。</li>
     <li><strong>可复现约束:</strong>脚本是纯 JS;<code>Date.now()</code> / <code>Math.random()</code> 不可用(为支持续跑);续跑仅限同一会话。</li>
-    <li><strong>不是默认工具:</strong>约 95% 任务不需要它——刻意用在大审计 / 大迁移 / 交叉验证研究上。</li>
+    <li><strong>不是默认工具:</strong>绝大多数任务不需要它(评论者估约 95%,非官方数据)——刻意用在大审计 / 大迁移 / 交叉验证研究上。</li>
   </ul>
 
   <div class="box insight">
